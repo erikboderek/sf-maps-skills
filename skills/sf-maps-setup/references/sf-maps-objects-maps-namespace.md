@@ -10,6 +10,8 @@ All objects use the `maps__` managed package namespace.
 
 One record per Salesforce object type that has geocoding enabled. This is the geocoding configuration registry. The `Name` field holds the SObject API name.
 
+> **Creating via Apex/API:** Seven boolean fields are `nillable=false` on the describe and must be set on insert (`maps__DisableGlobalSearch__c`, `maps__InActive__c`, `maps__MapIt_Proximity_On__c`, `maps__MapIt_Show_Inside_Shape__c`, `maps__MapIt_Zoom_To_Fit__c`, `maps__Processing__c`, `maps__SkipFailedGeocodes__c`). The UI writes these defaults behind the scenes; programmatic paths do not. See `sf-maps-field/SKILL.md` § Registering a new Base Object programmatically for a copy-paste snippet.
+
 ### Address field mapping
 
 | Field | API Name | Type | Notes |
