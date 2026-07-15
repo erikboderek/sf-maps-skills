@@ -96,7 +96,7 @@ The primary layer configuration object. Defines what records appear on the map, 
 | Query | `maps__Query__c` | TEXTAREA | SOQL SELECT statement (when Custom Query = true) |
 | Query Key | `maps__QueryKey__c` | TEXTAREA | Cache key for query |
 | Query Components | `maps__QueryComponents__c` | DOUBLE | Number of sub-queries |
-| Activity Filter | `maps__ActivityFilter__c` | STRING | Filter for activity-linked records |
+| Activity Filter | `maps__ActivityFilter__c` | STRING | Filter for activity-linked records. **Required to be non-null when creating via Apex/API** — UI parses this JSON with `Object.keys()` and throws `Cannot convert undefined or null to object` if null. Default: `{"operator":"AND","event":"all","task":"all"}`. See `sf-maps-field/SKILL.md` § Creating Marker Layers Programmatically. |
 | Filter Logic | `maps__FilterLogic__c` | STRING | AND/OR logic for multi-condition filters |
 | Picklist Field | `maps__PicklistField__c` | STRING | Field used for picklist-based color assignment |
 
@@ -110,7 +110,7 @@ The primary layer configuration object. Defines what records appear on the map, 
 | Icon Color | `maps__IconColor__c` | STRING | Hex color for the layer icon |
 | Shape Assignment | `maps__ShapeAssignment__c` | TEXTAREA | JSON: assign shapes to records by field value |
 | Shape Field | `maps__ShapeField__c` | STRING | Field API name used for shape assignment |
-| Advanced Options | `maps__AdvancedOptions__c` | TEXTAREA | JSON for non-standard display options |
+| Advanced Options | `maps__AdvancedOptions__c` | TEXTAREA | JSON for display options (heatmap, marker labels, tooltip default tab, etc.). **Required to be non-null when creating via Apex/API** — UI reads `advancedOptions.heatmapGradient` unconditionally and throws `Cannot read properties of undefined (reading 'heatmapGradient')` if null. Fastest safe default: copy from any built-in layer (e.g. `*Assets`). See `sf-maps-field/SKILL.md` § Creating Marker Layers Programmatically. |
 
 ### Tooltip fields (1–15)
 
@@ -132,8 +132,8 @@ The primary layer configuration object. Defines what records appear on the map, 
 
 | Field | API Name | Type | Notes |
 |---|---|---|---|
-| Proximity Options | `maps__ProximityOptions__c` | TEXTAREA | JSON for proximity search config |
-| Owner Filter Id | `maps__OwnerFilterId__c` | STRING | Filter layer to a specific owner |
+| Proximity Options | `maps__ProximityOptions__c` | TEXTAREA | JSON for proximity search config. **Required to be non-null when creating via Apex/API** — UI parses with `Object.keys()` and throws `Cannot convert undefined or null to object` if null. Default: `{"selectType":"circle","radius":"15","opacity":"0.60","measurementType":"MILES","hideMarkers":"false","fill":"#3083D3","enabled":"false","border":"#16325C","affectVisibility":"true"}`. |
+| Owner Filter Id | `maps__OwnerFilterId__c` | STRING | Filter layer to a specific owner. **Required to be non-null when creating via Apex/API** — layer opens but owner-filter panel throws when clicked. Default: `'All'`. |
 | Role Id | `maps__RoleId__c` | STRING | Restrict to users in a role hierarchy |
 | Description | `maps__Description__c` | TEXTAREA | Admin notes |
 
