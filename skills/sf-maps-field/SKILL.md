@@ -225,6 +225,40 @@ if (assetBase.maps__Longitude__c != 'Longitude'
 }
 ```
 
+#### Registering a new Base Object programmatically
+
+Salesforce Maps ships with only a handful of SObjects pre-registered as Base Objects. Any other SObject you want to point a MarkerLayer at — standard or custom — requires a `maps__BaseObject__c` record first. The UI path is Installed Packages → Configure → Base Objects → New. To do the same via Apex/API/Data Loader, seven `BOOLEAN` fields have `nillable=false` on the describe and must be set on insert or the DML fails with `REQUIRED_FIELD_MISSING`. They aren't obvious from the field label — the UI writes them as defaults behind the scenes:
+
+| Field | Value on insert |
+|---|---|
+| `maps__DisableGlobalSearch__c` | `false` (recommended default) |
+| `maps__InActive__c` | `false` |
+| `maps__MapIt_Proximity_On__c` | `false` |
+| `maps__MapIt_Show_Inside_Shape__c` | `false` |
+| `maps__MapIt_Zoom_To_Fit__c` | `false` |
+| `maps__Processing__c` | `false` |
+| `maps__SkipFailedGeocodes__c` | `true` (recommended default) |
+
+Minimum viable insert — `Name` is the SObject API name, and `maps__Latitude__c` / `maps__Longitude__c` are the field API name **strings** the layer should read coordinates from (not references — the field type is STRING):
+
+```apex
+maps__BaseObject__c bo = new maps__BaseObject__c(
+    Name              = 'MyObject__c',
+    maps__Latitude__c = 'Latitude__c',
+    maps__Longitude__c= 'Longitude__c',
+    maps__DisableGlobalSearch__c    = false,
+    maps__InActive__c               = false,
+    maps__MapIt_Proximity_On__c     = false,
+    maps__MapIt_Show_Inside_Shape__c= false,
+    maps__MapIt_Zoom_To_Fit__c      = false,
+    maps__Processing__c             = false,
+    maps__SkipFailedGeocodes__c     = true
+);
+insert bo;
+```
+
+For a child SObject that has no lat/long of its own, point at a single-hop parent reference so the layer inherits coordinates — the string uses standard SOQL relationship syntax (`ParentRef__r.Latitude`). Several OOB registrations use this pattern (e.g. `Opportunity` reads `Account.BillingLatitude/Longitude`, `Task` reads `Account.BillingLatitude/Longitude`). Verify the relationship resolves in a SOQL query before saving the BaseObject — a typo in the path produces no error on insert but plots zero records at layer render time.
+
 ---
 
 ## Data Layers
