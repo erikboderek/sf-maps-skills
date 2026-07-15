@@ -49,6 +49,7 @@ If any of the following would be violated, stop and explain before proceeding:
 | Do not configure Check-In without creating the required custom activity fields first | Check-In silently drops location data if the Number/Checkbox fields are absent from the Activity object |
 | Always verify the `SF Maps` permission set is assigned before troubleshooting layer visibility | A user without the permission set cannot see any Maps content regardless of layer configuration |
 | Do not use Maps Advanced routing features without confirming the Maps Advanced license and OAuth user are configured | Routes will fail at optimization time without a valid OAuth user; confirm before building visit plans |
+| Never create a `maps__MarkerLayer__c` programmatically (Apex, Metadata API, Data Loader) without pre-populating `maps__AdvancedOptions__c`, `maps__ActivityFilter__c`, `maps__ProximityOptions__c`, and `maps__OwnerFilterId__c` | The Maps UI parses these fields with `Object.keys()` unconditionally — a null value throws `Cannot read properties of undefined (reading 'heatmapGradient')` or `Cannot convert undefined or null to object` on first render and the layer becomes un-openable. The UI editor auto-fills these; other creation paths do not. See § Creating Marker Layers Programmatically. |
 
 ---
 
@@ -162,6 +163,67 @@ Configure what fields appear in the popup when a rep clicks a marker:
 | Map Updates | Automatic refresh interval if dataset updates frequently |
 | Tool Tip Default Tab | Set which tab (Details/Related) opens by default |
 | Marker Limits | Cap the number of markers by count or proximity boundary |
+
+### Creating Marker Layers Programmatically
+
+The UI layer editor auto-populates several JSON blob fields with defaults; Apex, Metadata API, and Data Loader inserts do not. If any of these fields are `null` when the layer first renders, Salesforce Maps throws a JavaScript error and refuses to open the layer:
+
+| Field | Required default (safe copy from any built-in layer) | Symptom if null |
+|---|---|---|
+| `maps__AdvancedOptions__c` | JSON with keys `heatmapGradient`, `heatmapRadius`, `heatmapOpacity`, `heatmapMaxIntensity`, `heatmapDissipating`, `heatmapWeightedValue`, `markerShapeType`, `markerLabelTextColor`, `markerLabelBackgroundColor`, `defaultTab`, and ~20 more | `Cannot read properties of undefined (reading 'heatmapGradient')` |
+| `maps__ActivityFilter__c` | `{"operator":"AND","event":"all","task":"all"}` | `Cannot convert undefined or null to object` |
+| `maps__ProximityOptions__c` | `{"selectType":"circle","radius":"15","opacity":"0.60","measurementType":"MILES","hideMarkers":"false","fill":"#3083D3","enabled":"false","border":"#16325C","affectVisibility":"true"}` | Same as above |
+| `maps__OwnerFilterId__c` | `'All'` | Silent — layer opens but owner filter panel throws when clicked |
+
+**Fastest defaults path** — SOQL the org's own built-in `*Assets` or `Work Orders (by Status)` layer, copy the four field values verbatim, then override only what your use case needs (typically `Query__c`, `ColorAssignment__c`, `ColorAssignmentType__c`, `PicklistField__c`, and the `Tooltip1..15__c` slots):
+
+```apex
+maps__MarkerLayer__c reference = [
+    SELECT maps__AdvancedOptions__c, maps__ActivityFilter__c,
+           maps__ProximityOptions__c, maps__OwnerFilterId__c
+    FROM maps__MarkerLayer__c
+    WHERE Name = '*Assets' LIMIT 1
+];
+newLayer.maps__AdvancedOptions__c  = reference.maps__AdvancedOptions__c;
+newLayer.maps__ActivityFilter__c   = reference.maps__ActivityFilter__c;
+newLayer.maps__ProximityOptions__c = reference.maps__ProximityOptions__c;
+newLayer.maps__OwnerFilterId__c    = reference.maps__OwnerFilterId__c;
+```
+
+Also cap `maps__Description__c` at 255 characters — the DML will fail with `STRING_TOO_LONG` otherwise, and the field length isn't obvious from the field describe.
+
+#### Encoding both color and shape without ShapeField__c
+
+The UI's "Varied Based On 2 Fields" style suggests populating `maps__ShapeField__c` + `maps__ShapeAssignment__c` alongside `maps__ColorAssignment__c`. In practice these shape fields are rarely populated in real orgs. The reliable pattern is to encode shape into the `ColorAssignment__c` `value` string using the format `"#HEX:ShapeName"` — a single field carries both axes:
+
+```json
+[
+  {"operator":"equals","comparevalue":"Good",    "value":"#2ECC71:Circle"},
+  {"operator":"equals","comparevalue":"Fair",    "value":"#F1C40F:Circle"},
+  {"operator":"equals","comparevalue":"Poor",    "value":"#E67E22:Marker"},
+  {"operator":"equals","comparevalue":"Critical","value":"#C0392B:Asterisk"},
+  {"operator":"equals","comparevalue":"<Other>", "value":"#7F8C8D:Circle"}
+]
+```
+
+Pair with `maps__ColorAssignmentType__c = 'Dynamic, Field'` and `maps__PicklistField__c = '<field API name>'`. Valid shape names observed in-org: `Circle`, `Marker`, `Asterisk`, `accessStandardPin`, `accessCircle`, `accessDiamond`, `accessGear`, `B`, `V`, `W`.
+
+#### Verify BaseObject lat/long field names before creating the layer
+
+Before creating a MarkerLayer, verify the `maps__BaseObject__c` registration for your target SObject actually references fields that exist. A common trap in some org templates: the OOB `Asset` registration ships with `maps__Longitude__c = 'Longitude__c'` (with a `__c` suffix), which doesn't exist — standard `Asset.Longitude` has no suffix. The layer creates without error but plots zero records. Query the BaseObject and correct any mismatches in the same script that creates the layer:
+
+```apex
+maps__BaseObject__c assetBase = [
+    SELECT Id, maps__Latitude__c, maps__Longitude__c
+    FROM maps__BaseObject__c WHERE Name = 'Asset' LIMIT 1
+];
+if (assetBase.maps__Longitude__c != 'Longitude'
+        || assetBase.maps__Latitude__c != 'Latitude') {
+    assetBase.maps__Latitude__c  = 'Latitude';
+    assetBase.maps__Longitude__c = 'Longitude';
+    update assetBase;
+}
+```
 
 ---
 
