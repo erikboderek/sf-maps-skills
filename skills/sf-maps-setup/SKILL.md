@@ -72,6 +72,55 @@ Salesforce Maps is a **managed package** installed from AppExchange. The package
 
 ---
 
+## Checking the Installed Package Version
+
+Salesforce Maps ships as a managed package with namespace `SFMaps`. Maps Advanced is a separate managed package that installs alongside it — its namespace is not documented here; run the detection commands below to see it.
+
+### Detect the installed version
+
+**Option 1 — `sf` CLI (fastest, use day-to-day):**
+```bash
+sf package installed list --target-org <alias> | grep -iE "maps"
+```
+Returns package name, namespace, and version string (e.g. `1.234`) for every Maps-related package installed.
+
+**Option 2 — Tooling API SOQL (scriptable, e.g. in a health check):**
+```bash
+sf data query --use-tooling-api --target-org <alias> --query \
+"SELECT SubscriberPackage.Name, SubscriberPackage.NamespacePrefix,
+        SubscriberPackageVersion.Name, SubscriberPackageVersion.MajorVersion,
+        SubscriberPackageVersion.MinorVersion, SubscriberPackageVersion.PatchVersion,
+        SubscriberPackageVersion.BuildNumber
+ FROM InstalledSubscriberPackage
+ WHERE SubscriberPackage.Name LIKE 'Salesforce Maps%'"
+```
+Filtering by `Name LIKE 'Salesforce Maps%'` catches both core Maps and Maps Advanced without needing to know Advanced's namespace up front.
+
+**Option 3 — Metadata retrieve + grep (works offline against source):**
+```xml
+<!-- package.xml — add both namespaces if you know them; otherwise retrieve InstalledPackage broadly and inspect the results -->
+<types>
+    <members>SFMaps</members>
+    <name>InstalledPackage</name>
+</types>
+```
+```bash
+grep -H "<versionNumber>" force-app/main/default/installedPackages/*.installedPackage-meta.xml
+```
+
+### Compare against the latest release
+
+Salesforce publishes patch notes for both packages here:
+
+| Package | Release Notes URL |
+|---|---|
+| Salesforce Maps | https://help.salesforce.com/s/articleView?id=000393239&type=1 |
+| Salesforce Maps Advanced | https://help.salesforce.com/s/articleView?id=000393247&type=1 |
+
+**Note:** These pages are JavaScript-rendered — a plain HTTP fetch returns only a loading shell, so they cannot be automatically scraped. Open them in a browser to read the current release, or have the user paste the latest version number when comparing.
+
+---
+
 ## Permission Sets (Salesforce Platform)
 
 These are managed Salesforce permission sets assigned in Setup → Permission Sets:
